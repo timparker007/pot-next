@@ -127,6 +127,38 @@ pub fn unset_proxy() -> Result<bool, ()> {
     Ok(true)
 }
 
+fn is_valid_plugin_type(plugin_type: &str) -> bool {
+    matches!(
+        plugin_type,
+        "translate" | "recognize" | "tts" | "collection"
+    )
+}
+
+fn is_valid_plugin_id(id: &str) -> bool {
+    id.starts_with("plugin.")
+        && id.len() > 7
+        && id.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
+        && !id.contains("..")
+}
+
+fn is_safe_archive_entry(name: &str) -> bool {
+    if name.is_empty()
+        || name.starts_with('/')
+        || name.starts_with('\\')
+        || name.contains('\\')
+        || name.contains(':')
+    {
+        return false;
+    }
+    !std::path::Path::new(name).components().any(|component| {
+        matches!(
+            component,
+            std::path::Component::ParentDir | std::path::Component::RootDir
+        )
+    })
+}
+
 #[tauri::command]
 pub fn install_plugin(path_list: Vec<String>) -> Result<i32, Error> {
     let mut success_count = 0;
@@ -136,37 +168,54 @@ pub fn install_plugin(path_list: Vec<String>) -> Result<i32, Error> {
             continue;
         }
         let path = std::path::Path::new(&path);
-        let file_name = path.file_name().unwrap().to_str().unwrap();
-        let file_name = file_name.replace(".potext", "");
-        if !file_name.starts_with("plugin") {
+        let file_name = path
+            .file_name()
+            .and_then(|v| v.to_str())
+            .ok_or_else(|| Error::Error("Invalid plugin path".into()))?;
+        let plugin_name = file_name
+            .strip_suffix(".potext")
+            .ok_or_else(|| Error::Error("Invalid Plugin: file name must end with .potext".into()))?;
+        if !is_valid_plugin_id(plugin_name) {
             return Err(Error::Error(
-                "Invalid Plugin: file name must start with plugin".into(),
+                "Invalid Plugin: file name must be a safe plugin id".into(),
             ));
         }
 
         let mut zip = zip::ZipArchive::new(std::fs::File::open(path)?)?;
-        #[allow(unused_mut)]
-        let mut plugin_type: String;
-        if let Ok(mut info) = zip.by_name("info.json") {
+
+        let plugin_type = {
+            let mut info = zip
+                .by_name("info.json")
+                .map_err(|_| Error::Error("Invalid Plugin: miss info.json".into()))?;
             let mut content = String::new();
             info.read_to_string(&mut content)?;
             let json: serde_json::Value = serde_json::from_str(&content)?;
-            plugin_type = json["plugin_type"]
+            let plugin_type = json["plugin_type"]
                 .as_str()
-                .ok_or(Error::Error("can't find plugin type in info.json".into()))?
+                .ok_or_else(|| Error::Error("can't find plugin type in info.json".into()))?
                 .to_string();
-        } else {
-            return Err(Error::Error("Invalid Plugin: miss info.json".into()));
-        }
+            if !is_valid_plugin_type(&plugin_type) {
+                return Err(Error::Error("Invalid Plugin: unknown plugin_type".into()));
+            }
+            plugin_type
+        };
         if zip.by_name("main.js").is_err() {
             return Err(Error::Error("Invalid Plugin: miss main.js".into()));
         }
+        for name in zip.file_names() {
+            if !is_safe_archive_entry(name) {
+                return Err(Error::Error(format!(
+                    "Invalid Plugin: unsafe archive entry: {name}"
+                )
+                .into()));
+            }
+        }
+
         let config_path = dirs::config_dir().unwrap();
         let config_path =
             config_path.join(APP.get().unwrap().config().tauri.bundle.identifier.clone());
-        let config_path = config_path.join("plugins");
-        let config_path = config_path.join(plugin_type);
-        let plugin_path = config_path.join(file_name);
+        let config_path = config_path.join("plugins").join(&plugin_type);
+        let plugin_path = config_path.join(plugin_name);
         std::fs::create_dir_all(&config_path)?;
         zip.extract(&plugin_path)?;
 
@@ -182,24 +231,40 @@ pub fn run_binary(
     cmd_name: String,
     args: Vec<String>,
 ) -> Result<Value, Error> {
+    if !is_valid_plugin_type(&plugin_type) || !is_valid_plugin_id(&plugin_name) {
+        return Err(Error::Error("Invalid plugin identifier".into()));
+    }
+
+    let config_path = dirs::config_dir()
+        .ok_or_else(|| Error::Error("Get Config Dir Failed".into()))?;
+    let config_path = config_path.join(APP.get().unwrap().config().tauri.bundle.identifier.clone());
+    let config_path = config_path.join("plugins").join(&plugin_type).join(&plugin_name);
+    let plugin_root = std::fs::canonicalize(&config_path)?;
+
+    let cmd_path = std::path::Path::new(&cmd_name);
+    let binary = if cmd_path.is_absolute() {
+        std::fs::canonicalize(cmd_path)?
+    } else {
+        std::fs::canonicalize(plugin_root.join(cmd_path))?
+    };
+    if !binary.starts_with(&plugin_root) || !binary.is_file() {
+        return Err(Error::Error(
+            "Invalid command path: binary must be inside the plugin directory".into(),
+        ));
+    }
+
     #[cfg(target_os = "windows")]
     use std::os::windows::process::CommandExt;
     use std::process::Command;
 
-    let config_path = dirs::config_dir().unwrap();
-    let config_path = config_path.join(APP.get().unwrap().config().tauri.bundle.identifier.clone());
-    let config_path = config_path.join("plugins");
-    let config_path = config_path.join(plugin_type);
-    let plugin_path = config_path.join(plugin_name);
-
     #[cfg(target_os = "windows")]
-    let mut cmd = Command::new(&cmd_name);
+    let mut cmd = Command::new(&binary);
     #[cfg(target_os = "windows")]
     let cmd = cmd.creation_flags(0x08000000);
     #[cfg(not(target_os = "windows"))]
-    let mut cmd = Command::new(&cmd_name);
+    let mut cmd = Command::new(&binary);
 
-    let output = cmd.args(args).current_dir(plugin_path).output()?;
+    let output = cmd.args(args).current_dir(&plugin_root).output()?;
     Ok(json!({
         "stdout": String::from_utf8_lossy(&output.stdout).to_string(),
         "stderr": String::from_utf8_lossy(&output.stderr).to_string(),

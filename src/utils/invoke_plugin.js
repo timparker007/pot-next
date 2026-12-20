@@ -32,5 +32,28 @@ export async function invoke_plugin(pluginType, pluginName) {
         pluginDir, // String
         osType,// "Windows_NT", "Darwin", "Linux"
     }
-    return [eval(`${script} ${pluginType}`), utils];
+    if (!['translate', 'recognize', 'tts', 'collection'].includes(pluginType)) {
+        throw new Error('Invalid plugin type');
+    }
+
+    // The plugin script declares a function named after its type; appending the
+    // identifier makes the factory return that function, preserving the old
+    // `eval(script + pluginType)` contract without exposing this module's scope.
+    const factory = new Function(
+        'window',
+        'document',
+        'globalThis',
+        'fetch',
+        'XMLHttpRequest',
+        'WebSocket',
+        'eval',
+        'Function',
+        'utils',
+        `'use strict';\n${script}\nreturn ${pluginType};`
+    );
+    const blocker = undefined;
+    return [
+        factory(blocker, blocker, blocker, blocker, blocker, blocker, blocker, blocker, utils),
+        utils
+    ];
 }
