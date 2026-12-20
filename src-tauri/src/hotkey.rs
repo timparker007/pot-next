@@ -2,7 +2,16 @@ use crate::config::{get, set};
 use crate::window::{input_translate, ocr_recognize, ocr_translate, selection_translate};
 use crate::APP;
 use log::{info, warn};
+use once_cell::sync::Lazy;
+use std::collections::HashMap;
+use std::sync::Mutex;
 use tauri::{AppHandle, GlobalShortcutManager};
+
+// Track the shortcut currently registered for each action so it can be
+// unregistered before a new one is bound. The config value may already have
+// been updated by the frontend, so it cannot be trusted as the old key.
+static REGISTERED_SHORTCUTS: Lazy<Mutex<HashMap<String, String>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
 
 fn register<F>(app_handle: &AppHandle, name: &str, handler: F, key: &str) -> Result<(), String>
 where
@@ -11,7 +20,7 @@ where
     let hotkey = {
         if key.is_empty() {
             match get(name) {
-                Some(v) => v.as_str().unwrap().to_string(),
+                Some(v) => v.as_str().unwrap_or("").to_string(),
                 None => {
                     set(name, "");
                     String::new()
@@ -22,19 +31,33 @@ where
         }
     };
 
+    let mut manager = app_handle.global_shortcut_manager();
+    if let Some(old) = REGISTERED_SHORTCUTS.lock().unwrap().get(name).cloned() {
+        if old != hotkey {
+            if let Err(e) = manager.unregister(&old) {
+                warn!("Failed to unregister old shortcut {}: {:?}", old, e);
+            } else {
+                info!("Unregistered old shortcut: {}", old);
+            }
+        }
+    }
+
     if !hotkey.is_empty() {
-        match app_handle
-            .global_shortcut_manager()
-            .register(hotkey.as_str(), handler)
-        {
+        match manager.register(hotkey.as_str(), handler) {
             Ok(()) => {
                 info!("Registered global shortcut: {} for {}", hotkey, name);
+                REGISTERED_SHORTCUTS
+                    .lock()
+                    .unwrap()
+                    .insert(name.to_string(), hotkey.clone());
             }
             Err(e) => {
                 warn!("Failed to register global shortcut: {} {:?}", hotkey, e);
                 return Err(e.to_string());
             }
-        };
+        }
+    } else {
+        REGISTERED_SHORTCUTS.lock().unwrap().remove(name);
     }
     Ok(())
 }

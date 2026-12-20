@@ -1,61 +1,46 @@
-pub fn init_lang_detect() {
-    // https://crates.io/crates/lingua
-    use lingua::{Language, LanguageDetectorBuilder};
-    let languages = vec![
-        Language::Chinese,
-        Language::Japanese,
-        Language::English,
-        Language::Korean,
-        Language::French,
-        Language::Spanish,
-        Language::German,
-        Language::Russian,
-        Language::Italian,
-        Language::Portuguese,
-        Language::Turkish,
-        Language::Arabic,
-        Language::Vietnamese,
-        Language::Thai,
-        Language::Indonesian,
-        Language::Malay,
-        Language::Hindi,
-        Language::Mongolian,
-        Language::Bokmal,
-        Language::Nynorsk,
-        Language::Persian,
-        Language::Ukrainian,
-    ];
-    let detector = LanguageDetectorBuilder::from_languages(&languages).build();
-    let _ = detector.detect_language_of("Hello Language");
+use lingua::{Language, LanguageDetector, LanguageDetectorBuilder};
+use std::sync::OnceLock;
+
+static DETECTOR: OnceLock<LanguageDetector> = OnceLock::new();
+
+fn detector() -> &'static LanguageDetector {
+    DETECTOR.get_or_init(|| {
+        let languages = [
+            Language::Chinese,
+            Language::Japanese,
+            Language::English,
+            Language::Korean,
+            Language::French,
+            Language::Spanish,
+            Language::German,
+            Language::Russian,
+            Language::Italian,
+            Language::Portuguese,
+            Language::Turkish,
+            Language::Arabic,
+            Language::Vietnamese,
+            Language::Thai,
+            Language::Indonesian,
+            Language::Malay,
+            Language::Hindi,
+            Language::Mongolian,
+            Language::Bokmal,
+            Language::Nynorsk,
+            Language::Persian,
+            Language::Ukrainian,
+        ];
+        LanguageDetectorBuilder::from_languages(&languages).build()
+    })
 }
+
+pub fn init_lang_detect() {
+    // Eagerly build the detector at startup if the local engine is selected.
+    let _ = detector();
+}
+
 #[tauri::command]
 pub fn lang_detect(text: &str) -> Result<&str, ()> {
-    use lingua::{Language, LanguageDetectorBuilder};
-    let languages = vec![
-        Language::Chinese,
-        Language::Japanese,
-        Language::English,
-        Language::Korean,
-        Language::French,
-        Language::Spanish,
-        Language::German,
-        Language::Russian,
-        Language::Italian,
-        Language::Portuguese,
-        Language::Turkish,
-        Language::Arabic,
-        Language::Vietnamese,
-        Language::Thai,
-        Language::Indonesian,
-        Language::Malay,
-        Language::Hindi,
-        Language::Mongolian,
-        Language::Bokmal,
-        Language::Nynorsk,
-        Language::Persian,
-    ];
-    let detector = LanguageDetectorBuilder::from_languages(&languages).build();
-    if let Some(lang) = detector.detect_language_of(text) {
+    if let Some(lang) = detector().detect_language_of(text) {
         match lang {
             Language::Chinese => Ok("zh_cn"),
             Language::Japanese => Ok("ja"),
@@ -81,6 +66,6 @@ pub fn lang_detect(text: &str) -> Result<&str, ()> {
             Language::Ukrainian => Ok("uk"),
         }
     } else {
-        return Ok("en");
+        Ok("en")
     }
 }
