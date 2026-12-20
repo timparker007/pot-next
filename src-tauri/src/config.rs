@@ -84,7 +84,7 @@ fn migrate_service_list() {
 pub fn check_service_available() -> Result<(), Error> {
     migrate_service_list();
     let builtin_recognize_list: Vec<&str> = vec!["system", "tesseract"];
-    let builtin_translate_list: Vec<&str> = vec!["openai", "ecdict"];
+    let builtin_translate_list: Vec<&str> = vec!["openai", "ecdict", "local_llm"];
     let builtin_tts_list: Vec<&str> = vec!["lingva_tts"];
     let builtin_collection_list: Vec<&str> = vec!["anki", "eudic"];
 

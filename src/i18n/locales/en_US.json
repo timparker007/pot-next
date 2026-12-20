@@ -262,6 +262,16 @@
                     "prompt_description": "By customizing the Prompt, you can customize the behavior of AI. $text $from $to $detect will be replaced with the text to be translated, source language, target language and detected language.",
                     "add": "Add Prompt"
                 },
+                "local_llm": {
+                    "title": "Local Translation Model",
+                    "hint": "Connect to a local OpenAI-compatible translation server (e.g. llama.cpp / HY-MT3). Start the local model server first and fill in its API key if authentication is enabled.",
+                    "request_path": "Request Path",
+                    "api_key": "Api Key (optional)",
+                    "model": "Model (optional)",
+                    "stream": "Stream Mode",
+                    "prompt_description": "Customize the prompt to tune the local model. $text $from $to $detect will be replaced with the text, source language, target language and detected language.",
+                    "add": "Add Prompt"
+                },
                 "openai": {
                     "title": "OpenAI",
                     "service": "Service Provider",

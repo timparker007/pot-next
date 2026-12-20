@@ -262,6 +262,16 @@
                     "prompt_description": "通过自定义Prompt自定义AI的行为, $text $from $to $detect 将会被替换为 待翻译文本，源语言，目标语言和检测到的语言。",
                     "add": "添加 Prompt"
                 },
+                "local_llm": {
+                    "title": "本地翻译模型",
+                    "hint": "连接本地部署的 OpenAI 兼容翻译服务（如 llama.cpp / HY-MT3）。使用前请先启动本地模型服务，并填写其 API Key（若已启用认证）。",
+                    "request_path": "请求地址",
+                    "api_key": "Api Key（可留空）",
+                    "model": "模型（可留空）",
+                    "stream": "流式输出",
+                    "prompt_description": "通过自定义 Prompt 调整本地模型行为，$text $from $to $detect 将会被替换为 待翻译文本、源语言、目标语言和检测到的语言。",
+                    "add": "添加 Prompt"
+                },
                 "openai": {
                     "title": "OpenAI",
                     "service": "服务提供商",
