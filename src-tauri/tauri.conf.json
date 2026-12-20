@@ -66,9 +66,9 @@
             "active": true,
             "category": "Utility",
             "copyright": "GPLv3",
-            "targets": "all",
+            "targets": "nsis",
             "identifier": "com.pot-app.desktop",
-            "longDescription": "A cross-platform text translation and ocr software",
+            "longDescription": "A Windows text translation and OCR software",
             "shortDescription": "Pot App",
             "externalBin": [],
             "resources": [],
@@ -76,32 +76,8 @@
                 "icons/32x32.png",
                 "icons/128x128.png",
                 "icons/128x128@2x.png",
-                "icons/icon.icns",
                 "icons/icon.ico"
-            ],
-            "deb": {
-                "depends": [
-                    "libxdo-dev",
-                    "libxcb1",
-                    "libxrandr2",
-                    "tesseract-ocr"
-                ]
-            },
-            "rpm": {
-                "depends": [
-                    "libxdo-dev",
-                    "libxcb1",
-                    "libxrandr2",
-                    "tesseract-ocr"
-                ]
-            },
-            "macOS": {
-                "entitlements": null,
-                "exceptionDomain": "",
-                "frameworks": [],
-                "providerShortName": null,
-                "signingIdentity": null
-            }
+            ]
         },
         "security": {
             "csp": "default-src * data: ; img-src * 'self' asset: https: data: ; style-src * 'unsafe-inline'; worker-src 'self' blob: ; script-src * 'unsafe-eval';",

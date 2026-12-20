@@ -50,47 +50,41 @@ fn check_available(list: Vec<String>, builtin: Vec<&str>, plugin: Vec<String>, k
     }
 }
 
+fn migrate_service_list() {
+    if get("win10_trim_migrated").is_some() {
+        return;
+    }
+    set("win10_trim_migrated", true);
+
+    if let Some(value) = get("translate_service_list") {
+        if let Ok(mut list) = serde_json::from_value::<Vec<String>>(value) {
+            if list.is_empty() {
+                list.push("openai".to_string());
+                set("translate_service_list", list);
+            }
+        }
+    }
+
+    if let Some(value) = get("recognize_service_list") {
+        if let Ok(mut list) = serde_json::from_value::<Vec<String>>(value) {
+            if list.is_empty() {
+                list.push("system".to_string());
+            }
+            if !list
+                .iter()
+                .any(|x| x.starts_with("plugin.com.pot-app.paddle"))
+            {
+                list.push("plugin.com.pot-app.paddle".to_string());
+            }
+            set("recognize_service_list", list);
+        }
+    }
+}
+
 pub fn check_service_available() -> Result<(), Error> {
-    let builtin_recognize_list: Vec<&str> = vec![
-        "baidu_ocr",
-        "baidu_accurate_ocr",
-        "baidu_img_ocr",
-        "iflytek_ocr",
-        "iflytek_intsig_ocr",
-        "iflytek_latex_ocr",
-        "qrcode",
-        "simple_latex_ocr",
-        "system",
-        "tencent_ocr",
-        "tencent_accurate_ocr",
-        "tencent_img_ocr",
-        "tesseract",
-        "volcengine_ocr",
-        "volcengine_multi_lang_ocr",
-    ];
-    let builtin_translate_list: Vec<&str> = vec![
-        "alibaba",
-        "baidu",
-        "baidu_field",
-        "bing",
-        "bing_dict",
-        "caiyun",
-        "cambridge_dict",
-        "chatglm",
-        "deepl",
-        "ecdict",
-        "lingva",
-        "geminipro",
-        "niutrans",
-        "ollama",
-        "openai",
-        "google",
-        "tencent",
-        "transmart",
-        "volcengine",
-        "yandex",
-        "youdao",
-    ];
+    migrate_service_list();
+    let builtin_recognize_list: Vec<&str> = vec!["system", "tesseract"];
+    let builtin_translate_list: Vec<&str> = vec!["openai", "ecdict"];
     let builtin_tts_list: Vec<&str> = vec!["lingva_tts"];
     let builtin_collection_list: Vec<&str> = vec!["anki", "eudic"];
 

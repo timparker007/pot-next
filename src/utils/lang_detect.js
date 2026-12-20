@@ -311,7 +311,7 @@ async function local_detect(text) {
 }
 
 export default async function detect(text) {
-    let langDetectEngine = (await store.get('translate_detect_engine')) ?? 'baidu';
+    let langDetectEngine = (await store.get('translate_detect_engine')) ?? 'local';
 
     switch (langDetectEngine) {
         case 'baidu':
