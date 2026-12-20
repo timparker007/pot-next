@@ -39,6 +39,9 @@ export async function invoke_plugin(pluginType, pluginName) {
     // The plugin script declares a function named after its type; appending the
     // identifier makes the factory return that function, preserving the old
     // `eval(script + pluginType)` contract without exposing this module's scope.
+    // Note: do not enable strict mode here. Strict mode forbids `eval` and
+    // `arguments` as parameter names, which would break the shadowing below
+    // and make every plugin fail to load with a SyntaxError.
     const factory = new Function(
         'window',
         'document',
@@ -49,7 +52,7 @@ export async function invoke_plugin(pluginType, pluginName) {
         'eval',
         'Function',
         'utils',
-        `'use strict';\n${script}\nreturn ${pluginType};`
+        `${script}\nreturn ${pluginType};`
     );
     const blocker = undefined;
     return [
