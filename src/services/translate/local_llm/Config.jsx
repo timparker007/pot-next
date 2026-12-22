@@ -10,11 +10,16 @@ import { translate } from './index';
 import { Language } from './index';
 import { INSTANCE_NAME_CONFIG_KEY } from '../../../utils/service_instance';
 
+// Official recommended sampling parameters for Hy-MT3 (reduces repetition and off-topic output).
 export const defaultRequestArguments = JSON.stringify({
-    temperature: 0.1,
-    top_p: 0.99,
+    temperature: 0.7,
+    top_p: 0.6,
+    top_k: 20,
+    repetition_penalty: 1.05,
 });
 
+// Hy-MT3 has no default system prompt: all instructions must live in the user message.
+// This is the official Default Translation template, with $to / $text filled by index.jsx.
 export const defaultConfig = {
     requestPath: 'http://localhost:9931/v1/chat/completions',
     model: '',
@@ -22,11 +27,9 @@ export const defaultConfig = {
     stream: false,
     promptList: [
         {
-            role: 'system',
-            content:
-                'You are a professional translation engine. Translate the text into fluent, natural $to. Output only the translated text, never explain or interpret it.',
+            role: 'user',
+            content: '将以下文本翻译为 $to，注意只需要输出翻译后的结果，不要额外解释：\n\n$text',
         },
-        { role: 'user', content: `$text` },
     ],
     requestArguments: defaultRequestArguments,
 };

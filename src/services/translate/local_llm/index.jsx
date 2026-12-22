@@ -1,6 +1,6 @@
 import { fetch, Body } from '@tauri-apps/api/http';
 import { Language } from './info';
-import { defaultRequestArguments } from './Config';
+import { defaultConfig, defaultRequestArguments } from './Config';
 
 // Local OpenAI-compatible server (e.g. llama.cpp serve / HY-MT3).
 // Unlike the openai service, the request path is used as-is: local servers
@@ -17,24 +17,24 @@ export async function translate(text, from, to, options) {
 
     // 兼容旧版
     if (promptList === undefined) {
-        promptList = [
-            {
-                role: 'system',
-                content:
-                    'You are a professional translation engine. Translate the text into fluent, natural $to. Output only the translated text, never explain or interpret it.',
-            },
-            { role: 'user', content: `$text` },
-        ];
+        promptList = defaultConfig.promptList;
     }
+
+    // Single-pass replacement so literal `$to` etc. inside the source text
+    // cannot be replaced a second time by a later substitution step.
+    const variables = {
+        $text: text,
+        $from: from,
+        $to: to,
+        $detect: Language[detect] ?? '',
+    };
+    const fill = (content) =>
+        content.replace(/\$(text|from|to|detect)\b/g, (match) => variables[match] ?? match);
 
     promptList = promptList.map((item) => {
         return {
             ...item,
-            content: item.content
-                .replaceAll('$text', text)
-                .replaceAll('$from', from)
-                .replaceAll('$to', to)
-                .replaceAll('$detect', Language[detect]),
+            content: fill(item.content),
         };
     });
 
